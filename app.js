@@ -13,7 +13,8 @@ const COUNTRIES=Object.fromEntries('us:AQSH,USA,США;gb:Britaniya,UK,Брит�
 D.global=['Dunyo xitlari','Global hits','Мировые хиты'];D.countries=['davlat','countries','стран'];D.open=['To‘liq tinglash','Full song on','Полностью в'];
 D.dice=['🎲 Omadim','🎲 Surprise me','🎲 Удиви меня'];
 const ghost=(n,cls='line')=>Array.from({length:n},()=>`<i class="g ${cls}"></i>`).join('');
-const ghostList=()=>{$('#list').className='';$('#list').innerHTML=`<li class="skel">${ghost(1,'box')}<div>${ghost(2)}</div></li>`.repeat(8)};
+const ghostList=()=>{$('#home').replaceChildren();$('#list').className='';$('#list').innerHTML=`<li class="skel">${ghost(1,'box')}<div>${ghost(2)}</div></li>`.repeat(8)};
+D.now=['Hozir #1','#1 right now','Сейчас №1'];D.top=['Top 10','Top 10','Топ 10'];D.stars=['Chart yulduzlari','Chart stars','Звёзды чарта'];D.moods=['Janrni tanlang','Pick your vibe','Выбери вайб'];D.full=['To‘liq chart','Full chart','Весь чарт'];D.info=['Batafsil','Details','Подробнее'];D.play=['Tinglash (30s)','Play (30s)','Слушать (30с)'];
 const mem=(k,v)=>{try{if(v===undefined)return localStorage['vc_'+k];localStorage['vc_'+k]=v}catch{}};
 let lang=mem('lang')||'en';
 const tr=k=>D[k][{uz:0,en:1,ru:2}[lang]];
@@ -25,7 +26,8 @@ function chips(box,items,current,pick){
   }
 }
 chips($('#types'),{topsongs:1,topalbums:1,global:1},type,k=>{type=k;$('#countries').hidden=k==='global'});
-chips($('#countries'),COUNTRIES,country,k=>country=k);
+for(const k in COUNTRIES){const o=new Option(tr(k),k);o.dataset.t=k;$('#countries').append(o)}
+$('#countries').value=country;$('#countries').onchange=e=>{country=e.target.value;load()};
 
 let music=false;
 const toEntry=x=>({id:{attributes:{'im:id':x.id}},'im:name':{label:x.title},'im:artist':{label:x.artist},'im:image':[{label:x.art}],category:{attributes:{label:x.genre}},'im:releaseDate':{attributes:{label:x.date}},'im:collection':{'im:name':{label:x.album}},link:[{attributes:{type:'audio/x-m4a',href:x.preview}}]});
@@ -50,6 +52,7 @@ async function load(){
   }catch{if(n===req){$('#list').innerHTML='';$('#msg').textContent=tr('fail')}}
 }
 function draw(){
+  $('#home').replaceChildren();
   $('#title').textContent=tr(view);if(view==='stats')return stats();
   const src=view==='fav'?favs:view==='world'?found:all, g=$('#genre').value;
   const q=view==='world'?'':$('#q').value.toLowerCase(), rows=src.filter(t=>(!g||t.genre===g)&&(t.title+' '+t.artist).toLowerCase().includes(q));
@@ -63,6 +66,7 @@ function draw(){
     li.querySelector('img').src=t.art;li.style.setProperty('--art',`url("${t.art}")`);li.querySelector('b').textContent=t.title;li.querySelector('.m span').textContent=t.artist+(view==='chart'&&t.hits?` · ${t.hits} ${tr('countries')}`:'');
     li.firstChild.onclick=()=>details(t);if(t.preview)li.append(playButton(t));return li;
   }));
+  if($('#list').className==='chart'&&rows.length)home(rows);
 }
 const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
 async function details(t){
@@ -153,8 +157,8 @@ load();
 
 // ---------- 30 soniyalik parcha ----------
 const player=new Audio();let playing='';
-const sync=()=>{document.querySelectorAll('.pv').forEach(b=>b.textContent=b.dataset.src===playing&&!player.paused?'❚❚':'▶');
-$('#bplay').textContent=player.paused?'▶':'❚❚'};
+const sync=()=>{document.querySelectorAll('.pv').forEach(b=>b.classList.toggle('on',b.dataset.src===playing&&!player.paused));
+$('#bplay').classList.toggle('on',!player.paused)};
 player.onplay=player.onpause=sync;
 // parcha tugasa, ro‘yxatdagi keyingisi boshlanadi
 let current=null,queue=[];
@@ -167,7 +171,7 @@ $('#bplay').onclick=()=>player.paused?player.play():player.pause();
 $('#bx').onclick=()=>{player.pause();$('#bar').hidden=true};
 $('#bimg').onclick=()=>details(current);
 function playButton(t){
-  const b=el('button',playing===t.preview&&!player.paused?'❚❚':'▶');b.className='pv';b.dataset.src=t.preview;b.setAttribute('aria-label','30s: '+t.title);
+  const b=el('button',playing===t.preview&&!player.paused?'❚❚':'▶');b.className='pv';b.classList.toggle('on',playing===t.preview&&!player.paused);b.dataset.src=t.preview;b.setAttribute('aria-label','30s: '+t.title);
   b.onclick=()=>{if(playing===t.preview&&!player.paused)return player.pause();queue=shown.filter(x=>x.preview);start(t)};
   return b;
 }
@@ -186,3 +190,30 @@ function links(t){
   $('#out').replaceChildren(el('span',tr('open')),...[['YouTube','https://www.youtube.com/results?search_query='],['Spotify','https://open.spotify.com/search/'],['Apple Music',`https://music.apple.com/search?term=`]].map(([name,u])=>Object.assign(el('a',name),{href:u+q,target:'_blank',rel:'noopener'})));
 }
 $('#dice').onclick=()=>{const t=shown[Math.random()*shown.length|0];if(!t)return;details(t);if(t.preview){queue=shown.filter(x=>x.preview);start(t)}};
+
+// ---------- bosh sahifa bloklari ----------
+const node=(cls,...kids)=>{const d=el('div','');d.className=cls;d.append(...kids);return d};
+const pic=t=>Object.assign(el('img',''),{src:t.art,alt:t.title,loading:'lazy'});
+function rail(title,cls,items){
+  const track=node('track '+cls,...items), arrow=(txt,d)=>{const b=el('button',txt);b.className='arrow';b.setAttribute('aria-label',d<0?'Previous':'Next');b.onclick=()=>track.scrollBy({left:d*track.clientWidth*.8,behavior:'smooth'});return b};
+  return node('rail',node('railhead',el('h3',title),arrow('‹',-1),arrow('›',1)),track);
+}
+function home(rows){
+  const t=rows[0], info=el('button',tr('info'));info.className='ghostbtn';info.onclick=()=>details(t);
+  const acts=node('acts',info);
+  if(t.preview){const b=el('button',tr('play'));b.className='playbig';b.onclick=()=>{queue=shown.filter(x=>x.preview);start(t)};acts.prepend(b)}
+  const hero=node('hero',node('herotext',el('span',tr('now')),el('h1',t.title),el('p',t.artist),acts),pic(t));
+  hero.style.setProperty('--art',`url("${t.art}")`);
+  const top=rows.slice(0,10).map((x,i)=>{
+    const b=el('button','');b.className='open';b.append(pic(x),el('b',x.title),el('small',x.artist));b.onclick=()=>details(x);
+    const num=el('span',i+1);num.className='big';const c=node('poster',num,b);if(x.preview)c.append(playButton(x));return c;
+  });
+  const count={};rows.forEach(x=>{const a=x.artist.split(/,| & | feat/i)[0].trim();(count[a]??={n:0,x}).n++});
+  const stars=Object.entries(count).sort((a,b)=>b[1].n-a[1].n).slice(0,14).map(([name,v])=>{
+    const b=el('button','');b.className='star';b.append(pic(v.x),el('b',name));b.onclick=()=>{$('#q').value=name;draw()};return b;
+  });
+  const moods=[...new Set(rows.map(x=>x.genre).filter(Boolean))].slice(0,8).map((g,i)=>{
+    const b=el('button',g);b.className='mood';b.style.setProperty('--h',(265+i*47)%360);b.onclick=()=>{$('#genre').value=g;draw()};return b;
+  });
+  $('#home').replaceChildren(hero,rail(tr('top'),'posters',top),rail(tr('stars'),'stars',stars),rail(tr('moods'),'moods',moods),el('h3',tr('full')));
+}
